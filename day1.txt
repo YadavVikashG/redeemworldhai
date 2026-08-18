@@ -1,0 +1,231 @@
+Absolutely. Let's start **Day 1** and build the project from scratch in **GitHub Codespaces**.
+
+## Day 1 — Project setup + recommendation dataset
+
+### 1. Create the repository
+
+On GitHub:
+
+**New repository → `recommendation-system` → Create repository**
+
+Then open it in **Codespaces**.
+
+In the Codespace terminal:
+
+```bash
+mkdir recommendation-system
+cd recommendation-system
+
+mkdir backend frontend ml
+mkdir ml/data ml/models
+
+touch README.md
+touch requirements.txt
+```
+
+Your structure should now be:
+
+```text
+recommendation-system/
+├── backend/
+├── frontend/
+├── ml/
+│   ├── data/
+│   └── models/
+├── README.md
+└── requirements.txt
+```
+
+### 2. Set up Python
+
+Run:
+
+```bash
+python --version
+```
+
+Then:
+
+```bash
+python -m venv .venv
+```
+
+Activate it:
+
+```bash
+source .venv/bin/activate
+```
+
+You should see something similar to:
+
+```text
+(.venv) vscode@codespaces:~/recommendation-system$
+```
+
+### 3. Install ML libraries
+
+Run:
+
+```bash
+pip install pandas numpy scikit-learn fastapi uvicorn sqlalchemy psycopg2-binary
+```
+
+Then save them:
+
+```bash
+pip freeze > requirements.txt
+```
+
+### 4. Create our first dataset
+
+For Day 1, we'll use a small dataset so you understand exactly how the recommendation system works.
+
+Create:
+
+```bash
+touch ml/data/movies.csv
+```
+
+Open `ml/data/movies.csv` and put:
+
+```csv
+id,title,genre,description
+1,Interstellar,Sci-Fi,"A team travels through space searching for a new home for humanity."
+2,The Martian,Sci-Fi,"An astronaut becomes stranded on Mars and must survive alone."
+3,Inception,Sci-Fi,"A thief enters people's dreams to steal and manipulate information."
+4,Gravity,Sci-Fi,"Astronauts struggle to survive after an accident in space."
+5,Titanic,Romance,"A young couple falls in love aboard the Titanic."
+6,Avengers,Action,"Superheroes join together to protect the world from a powerful enemy."
+7,Iron Man,Action,"A genius inventor creates a powerful armored suit."
+8,The Notebook,Romance,"Two people fall deeply in love despite difficult circumstances."
+9,Avatar,Sci-Fi,"A soldier travels to an alien world and becomes involved in its conflict."
+10,The Dark Knight,Action,"A hero faces a dangerous criminal threatening a city."
+```
+
+### 5. Create your first Python program
+
+Create:
+
+```bash
+touch ml/load_data.py
+```
+
+Put this inside:
+
+```python
+import pandas as pd
+
+DATA_PATH = "ml/data/movies.csv"
+
+movies = pd.read_csv(DATA_PATH)
+
+print("Recommendation System")
+print("---------------------")
+
+print(f"Number of movies: {len(movies)}")
+
+print("\nMovies:")
+print(movies[["id", "title", "genre"]])
+```
+
+Run:
+
+```bash
+python ml/load_data.py
+```
+
+You should see:
+
+```text
+Recommendation System
+---------------------
+Number of movies: 10
+
+Movies:
+   id          title     genre
+0   1   Interstellar    Sci-Fi
+1   2    The Martian    Sci-Fi
+...
+```
+
+## 6. Your first ML preparation
+
+Now create:
+
+```bash
+touch ml/recommender.py
+```
+
+Put:
+
+```python
+import pandas as pd
+from sklearn.feature_extraction.text import TfidfVectorizer
+
+movies = pd.read_csv("ml/data/movies.csv")
+
+movies["features"] = (
+    movies["genre"] + " " +
+    movies["description"]
+)
+
+vectorizer = TfidfVectorizer(stop_words="english")
+
+tfidf_matrix = vectorizer.fit_transform(movies["features"])
+
+print("Movies:", len(movies))
+print("TF-IDF matrix shape:", tfidf_matrix.shape)
+```
+
+Run:
+
+```bash
+python ml/recommender.py
+```
+
+You have now created the **first actual ML component** of your recommendation system.
+
+### What happened?
+
+The process is:
+
+```text
+movies.csv
+     ↓
+Movie genre + description
+     ↓
+TF-IDF Vectorizer
+     ↓
+Numerical representation
+     ↓
+ML recommendation system
+```
+
+For example:
+
+```text
+Interstellar
+       ↓
+"Sci-Fi team travels space searching..."
+       ↓
+[0.00, 0.21, 0.45, 0.00, ...]
+```
+
+Tomorrow we'll turn those vectors into an actual recommendation engine:
+
+```text
+User selects:
+
+Interstellar
+     ↓
+ML calculates similarity
+     ↓
+Recommendations:
+
+1. The Martian
+2. Gravity
+3. Avatar
+4. Inception
+```
+
+**Day 1 goal:** get the repository, Python environment, dataset, and TF-IDF preparation working. Don't build the frontend or PostgreSQL yet.
