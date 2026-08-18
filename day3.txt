@@ -1,0 +1,382 @@
+# Day 3 — Turn your ML model into an API
+
+Today we're going to connect:
+
+```text
+Your ML model
+      ↓
+    FastAPI
+      ↓
+   Web API
+      ↓
+ /recommend/Interstellar
+      ↓
+Recommended movies
+```
+
+You still **do not need to build the frontend or PostgreSQL**.
+
+---
+
+## 1. Activate your Python environment
+
+In Codespaces terminal:
+
+```bash
+cd /workspaces/recommendation-system
+source .venv/bin/activate
+```
+
+If your project is already open in the correct folder, you can just run:
+
+```bash
+source .venv/bin/activate
+```
+
+---
+
+# 2. Create the API file
+
+Create:
+
+```bash
+touch backend/main.py
+```
+
+Your project should now look like:
+
+```text
+recommendation-system/
+│
+├── backend/
+│   └── main.py
+│
+├── frontend/
+│
+├── ml/
+│   ├── data/
+│   │   └── movies.csv
+│   ├── models/
+│   └── recommender.py
+│
+├── requirements.txt
+└── README.md
+```
+
+---
+
+# 3. Put this code in `backend/main.py`
+
+```python
+from fastapi import FastAPI
+from ml.recommender import recommend
+
+
+app = FastAPI(
+    title="Movie Recommendation API",
+    description="API for our machine learning recommendation system",
+    version="1.0"
+)
+
+
+@app.get("/")
+def home():
+    return {
+        "message": "Recommendation System API is working!"
+    }
+
+
+@app.get("/recommend/{movie_title}")
+def get_recommendations(movie_title: str):
+
+    recommendations = recommend(movie_title)
+
+    return {
+        "movie": movie_title,
+        "recommendations": recommendations
+    }
+```
+
+---
+
+# 4. One important change
+
+Because `backend/main.py` needs to import your `ml` folder, create this file:
+
+```bash
+touch ml/__init__.py
+```
+
+This tells Python:
+
+> `ml` is a Python package that I can import.
+
+---
+
+# 5. Start FastAPI
+
+From the **main project folder**, run:
+
+```bash
+uvicorn backend.main:app --reload
+```
+
+You should see something similar to:
+
+```text
+INFO: Uvicorn running on http://127.0.0.1:8000
+```
+
+**Keep this terminal running.**
+
+---
+
+# 6. Open your API
+
+Codespaces normally gives you a notification saying that port `8000` is available.
+
+Click:
+
+**Open in Browser**
+
+You should see:
+
+```json
+{
+  "message": "Recommendation System API is working!"
+}
+```
+
+🎉 Your ML project now has a web API.
+
+---
+
+# 7. Test the recommendation API
+
+In your browser, open:
+
+```text
+http://localhost:8000/recommend/Interstellar
+```
+
+You should get something similar to:
+
+```json
+{
+  "movie": "Interstellar",
+  "recommendations": [
+    "The Martian",
+    "Gravity",
+    "Avatar",
+    "Inception",
+    "..."
+  ]
+}
+```
+
+The exact recommendations/order can vary.
+
+---
+
+# 8. Try another movie
+
+Open:
+
+```text
+http://localhost:8000/recommend/Iron%20Man
+```
+
+Notice the `%20`.
+
+That's because a URL can't normally contain a space, so:
+
+```text
+Iron Man
+```
+
+becomes:
+
+```text
+Iron%20Man
+```
+
+You should get recommendations based on **Iron Man**.
+
+---
+
+# 9. FastAPI has a special feature
+
+Open:
+
+```text
+http://localhost:8000/docs
+```
+
+You'll see an interactive API page.
+
+You should see:
+
+```text
+Movie Recommendation API
+
+GET /
+
+GET /recommend/{movie_title}
+```
+
+Click:
+
+```text
+GET /recommend/{movie_title}
+```
+
+Then click:
+
+**Try it out**
+
+Enter:
+
+```text
+Interstellar
+```
+
+Then:
+
+**Execute**
+
+You'll see the JSON response.
+
+This is called **Swagger/OpenAPI documentation**.
+
+---
+
+# 10. Understand what we just built
+
+Before Day 3:
+
+```text
+Python program
+
+User
+ ↓
+Python
+ ↓
+Recommendation
+```
+
+After Day 3:
+
+```text
+Browser
+   ↓
+FastAPI
+   ↓
+Python recommendation function
+   ↓
+TF-IDF
+   ↓
+Cosine similarity
+   ↓
+Recommendations
+   ↓
+JSON
+   ↓
+Browser
+```
+
+That's a **real ML API**.
+
+---
+
+## 11. Your project currently has 3 important parts
+
+### Dataset
+
+```text
+ml/data/movies.csv
+```
+
+Contains:
+
+```text
+Movie
+Genre
+Description
+```
+
+### ML model
+
+```text
+ml/recommender.py
+```
+
+Does:
+
+```text
+TF-IDF
+   ↓
+Cosine similarity
+   ↓
+Recommendations
+```
+
+### API
+
+```text
+backend/main.py
+```
+
+Does:
+
+```text
+HTTP request
+   ↓
+ML model
+   ↓
+JSON response
+```
+
+---
+
+# Day 3 checkpoint
+
+Before moving to Day 4, make sure these all work:
+
+```text
+✅ uvicorn starts
+✅ http://localhost:8000 works
+✅ /recommend/Interstellar works
+✅ /recommend/Iron%20Man works
+✅ /docs works
+```
+
+### Don't worry about these yet
+
+```text
+❌ PostgreSQL
+❌ Login
+❌ Next.js
+❌ Deployment
+❌ Neural networks
+❌ Advanced ML
+```
+
+We're building the project **one layer at a time**.
+
+### Day 4
+
+Next we'll improve the recommendation system so it can accept a **user's ratings/likes** instead of simply recommending movies similar to one selected movie.
+
+That takes us from:
+
+```text
+"Movies similar to this movie"
+```
+
+toward:
+
+```text
+"Movies YOU are likely to enjoy"
+```
+
+which is the important step toward a real personalized recommendation system.
