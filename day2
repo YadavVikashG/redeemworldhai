@@ -1,0 +1,343 @@
+# Day 2 — Build the actual recommendation engine
+
+Today we will make this happen:
+
+```text
+User chooses "Interstellar"
+          ↓
+Python looks at all movies
+          ↓
+TF-IDF compares them
+          ↓
+Similarity score
+          ↓
+"Similar movies"
+```
+
+**Don't worry about understanding all the ML mathematics yet.** First make it work, then I'll explain each part.
+
+---
+
+## 1. Make sure you're in your project
+
+In the Codespace terminal:
+
+```bash
+cd /workspaces/recommendation-system
+```
+
+If your project has a different name, use that folder name.
+
+Then activate Python:
+
+```bash
+source .venv/bin/activate
+```
+
+You should see:
+
+```text
+(.venv)
+```
+
+at the beginning of your terminal.
+
+---
+
+# 2. Open `ml/recommender.py`
+
+Yesterday we created this file:
+
+```text
+ml/
+├── data/
+│   └── movies.csv
+├── models/
+└── recommender.py
+```
+
+Replace everything inside `recommender.py` with this:
+
+```python
+import pandas as pd
+
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.metrics.pairwise import cosine_similarity
+
+
+# --------------------------------
+# 1. Load movies
+# --------------------------------
+
+movies = pd.read_csv("ml/data/movies.csv")
+
+
+# --------------------------------
+# 2. Create features
+# --------------------------------
+
+movies["features"] = (
+    movies["genre"] + " " +
+    movies["description"]
+)
+
+
+# --------------------------------
+# 3. Convert text into numbers
+# --------------------------------
+
+vectorizer = TfidfVectorizer(stop_words="english")
+
+tfidf_matrix = vectorizer.fit_transform(movies["features"])
+
+
+# --------------------------------
+# 4. Calculate similarity
+# --------------------------------
+
+similarity_matrix = cosine_similarity(tfidf_matrix)
+
+
+# --------------------------------
+# 5. Recommendation function
+# --------------------------------
+
+def recommend(movie_title, number_of_recommendations=5):
+
+    movie_index = movies[
+        movies["title"] == movie_title
+    ].index[0]
+
+    similarity_scores = list(
+        enumerate(similarity_matrix[movie_index])
+    )
+
+    similarity_scores = sorted(
+        similarity_scores,
+        key=lambda x: x[1],
+        reverse=True
+    )
+
+    recommendations = []
+
+    for index, score in similarity_scores[1:number_of_recommendations + 1]:
+
+        movie = movies.iloc[index]["title"]
+
+        recommendations.append(movie)
+
+    return recommendations
+
+
+# --------------------------------
+# 6. Test the system
+# --------------------------------
+
+movie = "Interstellar"
+
+recommendations = recommend(movie)
+
+print("\nMovie selected:")
+print(movie)
+
+print("\nRecommended movies:")
+
+for recommendation in recommendations:
+    print("-", recommendation)
+```
+
+---
+
+# 3. Run it
+
+In your terminal:
+
+```bash
+python ml/recommender.py
+```
+
+You should get something similar to:
+
+```text
+Movie selected:
+Interstellar
+
+Recommended movies:
+- The Martian
+- Gravity
+- Avatar
+- Inception
+- ...
+```
+
+Your exact order might be different.
+
+**If you get an error, don't change random code. Send me the error.**
+
+---
+
+# 4. What did we actually build?
+
+This is the important part.
+
+Yesterday we had:
+
+```text
+Movie description
+       ↓
+TF-IDF
+       ↓
+Numbers
+```
+
+Today we added:
+
+```text
+Numbers
+   ↓
+Cosine similarity
+   ↓
+Similarity scores
+   ↓
+Recommendations
+```
+
+For example:
+
+```text
+Interstellar
+     │
+     ├── The Martian      0.78
+     ├── Gravity          0.72
+     ├── Avatar           0.61
+     ├── Inception        0.55
+     └── Titanic          0.10
+```
+
+The number represents **how similar the movies are according to the information we've provided**.
+
+So:
+
+```text
+0.78 → quite similar
+0.72 → similar
+0.10 → not very similar
+```
+
+---
+
+# 5. Understand these 3 lines
+
+You don't need to understand the whole program yet. Understand these three pieces.
+
+### TF-IDF
+
+```python
+vectorizer = TfidfVectorizer(stop_words="english")
+```
+
+This converts text into numbers that the computer can compare.
+
+---
+
+### Cosine similarity
+
+```python
+similarity_matrix = cosine_similarity(tfidf_matrix)
+```
+
+This compares the movies.
+
+Think:
+
+```text
+Movie A
+   ↕
+How similar?
+   ↕
+Movie B
+```
+
+---
+
+### Recommendation
+
+```python
+recommendations = recommend("Interstellar")
+```
+
+This asks:
+
+> "Give me movies similar to Interstellar."
+
+---
+
+# 6. Test different movies
+
+Change:
+
+```python
+movie = "Interstellar"
+```
+
+to:
+
+```python
+movie = "Titanic"
+```
+
+Run:
+
+```bash
+python ml/recommender.py
+```
+
+Then try:
+
+```python
+movie = "Iron Man"
+```
+
+Run it again.
+
+Then:
+
+```python
+movie = "The Notebook"
+```
+
+You're now **using your own ML recommendation system**.
+
+---
+
+# 7. Day 2 checkpoint
+
+By the end of today, you should have:
+
+```text
+✅ Python environment
+✅ Movie dataset
+✅ pandas
+✅ TF-IDF
+✅ Cosine similarity
+✅ Recommendation function
+✅ Working recommendations
+```
+
+Don't build the website yet.
+
+### Tomorrow — Day 3
+
+We'll improve this into a proper **recommendation API**:
+
+```text
+Python ML model
+      ↓
+FastAPI
+      ↓
+/recommend/Interstellar
+      ↓
+JSON response
+```
+
+That will be the first step toward connecting your ML system to a real web frontend.
