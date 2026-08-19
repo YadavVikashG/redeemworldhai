@@ -1,0 +1,593 @@
+# Day 4 — Personalized Recommendations
+
+Great. Your API is working, so today we make the system **personalized**.
+
+Until now:
+
+```text
+Interstellar
+     ↓
+Find similar movies
+     ↓
+Recommendations
+```
+
+Today:
+
+```text
+User
+ ↓
+Likes / rates movies
+ ↓
+ML analyzes those movies
+ ↓
+Finds similar movies
+ ↓
+Personalized recommendations
+```
+
+We still **do not need PostgreSQL or frontend**.
+
+---
+
+## 1. Create a ratings dataset
+
+In your Codespace terminal:
+
+```bash
+touch ml/data/ratings.csv
+```
+
+Open:
+
+```text
+ml/data/ratings.csv
+```
+
+Put this inside:
+
+```csv
+user_id,movie_id,rating
+1,1,5
+1,2,5
+1,3,4
+1,4,5
+1,5,1
+1,6,2
+2,1,5
+2,2,4
+2,3,5
+2,5,2
+2,6,5
+2,7,5
+3,5,5
+3,8,5
+3,6,4
+3,7,4
+3,10,5
+```
+
+Remember our movies:
+
+```text
+1 = Interstellar
+2 = The Martian
+3 = Inception
+4 = Gravity
+5 = Titanic
+6 = Avengers
+7 = Iron Man
+8 = The Notebook
+9 = Avatar
+10 = The Dark Knight
+```
+
+So user `1` likes:
+
+```text
+Interstellar     5
+The Martian      5
+Inception        4
+Gravity          5
+```
+
+but doesn't like:
+
+```text
+Titanic          1
+Avengers         2
+```
+
+That's useful information for our recommendation system.
+
+---
+
+# 2. Update `ml/recommender.py`
+
+Open:
+
+```text
+ml/recommender.py
+```
+
+Replace the current code with:
+
+```python
+import pandas as pd
+
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.metrics.pairwise import cosine_similarity
+
+
+# --------------------------------
+# 1. Load movies
+# --------------------------------
+
+movies = pd.read_csv("ml/data/movies.csv")
+
+
+# --------------------------------
+# 2. Load ratings
+# --------------------------------
+
+ratings = pd.read_csv("ml/data/ratings.csv")
+
+
+# --------------------------------
+# 3. Create movie features
+# --------------------------------
+
+movies["features"] = (
+    movies["genre"] + " " +
+    movies["description"]
+)
+
+
+# --------------------------------
+# 4. TF-IDF
+# --------------------------------
+
+vectorizer = TfidfVectorizer(stop_words="english")
+
+tfidf_matrix = vectorizer.fit_transform(
+    movies["features"]
+)
+
+
+# --------------------------------
+# 5. Similarity matrix
+# --------------------------------
+
+similarity_matrix = cosine_similarity(
+    tfidf_matrix
+)
+
+
+# --------------------------------
+# 6. Movie recommendation
+# --------------------------------
+
+def recommend(movie_title, number_of_recommendations=5):
+
+    movie_index = movies[
+        movies["title"] == movie_title
+    ].index[0]
+
+    similarity_scores = list(
+        enumerate(similarity_matrix[movie_index])
+    )
+
+    similarity_scores = sorted(
+        similarity_scores,
+        key=lambda x: x[1],
+        reverse=True
+    )
+
+    recommendations = []
+
+    for index, score in similarity_scores[
+        1:number_of_recommendations + 1
+    ]:
+
+        recommendations.append(
+            movies.iloc[index]["title"]
+        )
+
+    return recommendations
+
+
+# --------------------------------
+# 7. Personalized recommendation
+# --------------------------------
+
+def recommend_for_user(
+    user_id,
+    number_of_recommendations=5
+):
+
+    # Get this user's ratings
+    user_ratings = ratings[
+        ratings["user_id"] == user_id
+    ]
+
+    # Movies the user already rated
+    rated_movie_ids = set(
+        user_ratings["movie_id"]
+    )
+
+    scores = {}
+
+    # Look at every movie the user rated
+    for _, rating in user_ratings.iterrows():
+
+        movie_id = rating["movie_id"]
+        user_rating = rating["rating"]
+
+        movie_index = movies[
+            movies["id"] == movie_id
+        ].index[0]
+
+        similarities = similarity_matrix[
+            movie_index
+        ]
+
+        # Give more importance to highly rated movies
+        weight = user_rating / 5
+
+        for index, similarity in enumerate(similarities):
+
+            candidate_movie_id = movies.iloc[index]["id"]
+
+            # Don't recommend movies
+            # the user already rated
+            if candidate_movie_id in rated_movie_ids:
+                continue
+
+            scores[candidate_movie_id] = (
+                scores.get(candidate_movie_id, 0)
+                + similarity * weight
+            )
+
+    # Sort recommendations
+    sorted_movies = sorted(
+        scores.items(),
+        key=lambda x: x[1],
+        reverse=True
+    )
+
+    recommendations = []
+
+    for movie_id, score in sorted_movies[
+        :number_of_recommendations
+    ]:
+
+        movie = movies[
+            movies["id"] == movie_id
+        ].iloc[0]
+
+        recommendations.append({
+            "title": movie["title"],
+            "score": round(float(score), 3)
+        })
+
+    return recommendations
+
+
+# --------------------------------
+# 8. Test
+# --------------------------------
+
+if __name__ == "__main__":
+
+    print("\nPersonalized recommendations")
+    print("----------------------------")
+
+    recommendations = recommend_for_user(1)
+
+    for recommendation in recommendations:
+        print(
+            recommendation["title"],
+            "→",
+            recommendation["score"]
+        )
+```
+
+---
+
+# 3. Run your ML system
+
+In the terminal:
+
+```bash
+python ml/recommender.py
+```
+
+You should get something similar to:
+
+```text
+Personalized recommendations
+----------------------------
+Avatar → 0.xxx
+The Dark Knight → 0.xxx
+...
+```
+
+The exact scores may differ.
+
+---
+
+# 4. What just happened?
+
+This is the important part.
+
+User 1 has:
+
+```text
+Interstellar → ⭐⭐⭐⭐⭐
+The Martian  → ⭐⭐⭐⭐⭐
+Inception    → ⭐⭐⭐⭐
+Gravity      → ⭐⭐⭐⭐⭐
+Titanic      → ⭐
+Avengers     → ⭐⭐
+```
+
+Our algorithm basically asks:
+
+> "What movies are similar to the movies this user likes?"
+
+And:
+
+> "Give more importance to movies they rated highly."
+
+So:
+
+```text
+User likes Interstellar
+             +
+User likes The Martian
+             +
+User likes Gravity
+             ↓
+       ML similarity
+             ↓
+      Candidate movies
+             ↓
+       Ranking scores
+             ↓
+   Personalized results
+```
+
+---
+
+# 5. Now connect this to FastAPI
+
+Open:
+
+```text
+backend/main.py
+```
+
+Replace it with:
+
+```python
+from fastapi import FastAPI
+
+from ml.recommender import (
+    recommend,
+    recommend_for_user
+)
+
+
+app = FastAPI(
+    title="Movie Recommendation API",
+    description="Machine learning recommendation system",
+    version="1.0"
+)
+
+
+@app.get("/")
+def home():
+
+    return {
+        "message": "Recommendation System API is working!"
+    }
+
+
+@app.get("/recommend/{movie_title}")
+def get_recommendations(movie_title: str):
+
+    recommendations = recommend(movie_title)
+
+    return {
+        "movie": movie_title,
+        "recommendations": recommendations
+    }
+
+
+@app.get("/recommend/user/{user_id}")
+def get_user_recommendations(user_id: int):
+
+    recommendations = recommend_for_user(user_id)
+
+    return {
+        "user_id": user_id,
+        "recommendations": recommendations
+    }
+```
+
+---
+
+# 6. Restart FastAPI
+
+If your old server is running, stop it with:
+
+```text
+Ctrl + C
+```
+
+Then:
+
+```bash
+uvicorn backend.main:app --reload
+```
+
+---
+
+# 7. Test your personalized API
+
+Open your Codespace API URL and add:
+
+```text
+/recommend/user/1
+```
+
+For example:
+
+```text
+https://YOUR-CODESPACE-URL-8000.app.github.dev/recommend/user/1
+```
+
+You should receive JSON similar to:
+
+```json
+{
+  "user_id": 1,
+  "recommendations": [
+    {
+      "title": "Avatar",
+      "score": 1.234
+    },
+    {
+      "title": "The Dark Knight",
+      "score": 0.987
+    }
+  ]
+}
+```
+
+Your numbers will probably be different.
+
+---
+
+# 8. Test another user
+
+Try:
+
+```text
+/recommend/user/2
+```
+
+User 2 has a different rating pattern:
+
+```text
+Interstellar  ⭐⭐⭐⭐⭐
+The Martian   ⭐⭐⭐⭐
+Inception     ⭐⭐⭐⭐⭐
+Avengers      ⭐⭐⭐⭐⭐
+Iron Man      ⭐⭐⭐⭐⭐
+```
+
+Therefore their recommendations can be different from User 1.
+
+**That's personalization.**
+
+---
+
+# 9. Check your API documentation
+
+Open:
+
+```text
+/docs
+```
+
+You should now see:
+
+```text
+GET /
+GET /recommend/{movie_title}
+GET /recommend/user/{user_id}
+```
+
+The new endpoint is:
+
+```text
+GET /recommend/user/{user_id}
+```
+
+Try:
+
+```text
+user_id = 1
+```
+
+and click **Execute**.
+
+---
+
+# What you've built by Day 4
+
+You're no longer just making a simple "similar movie" program.
+
+You now have:
+
+```text
+                    MOVIE DATA
+                        │
+                        ▼
+                    TF-IDF
+                        │
+                        ▼
+              Cosine Similarity
+                        │
+            ┌───────────┴───────────┐
+            │                       │
+            ▼                       ▼
+       Movie-based             User ratings
+       recommendation                │
+            │                        │
+            └───────────┬────────────┘
+                        ▼
+                  Personalization
+                        │
+                        ▼
+                    FastAPI
+                        │
+                        ▼
+                       API
+```
+
+### Your progress
+
+```text
+DAY 1
+✅ Dataset
+✅ Python
+✅ TF-IDF
+
+DAY 2
+✅ Cosine similarity
+✅ Recommendation algorithm
+
+DAY 3
+✅ FastAPI
+✅ API endpoint
+
+DAY 4
+✅ User ratings
+✅ Personalized recommendations
+✅ Personalized API
+```
+
+### Don't build these yet
+
+```text
+❌ PostgreSQL
+❌ Login
+❌ Next.js
+❌ Deployment
+```
+
+We're deliberately keeping the ML system understandable first.
+
+**Day 5 will be PostgreSQL:** we'll move `movies.csv` and `ratings.csv` into a real database and make your API read data from PostgreSQL instead of CSV files.
